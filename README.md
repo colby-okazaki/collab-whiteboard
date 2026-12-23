@@ -4,7 +4,7 @@
 
 A real-time shared canvas where multiple users draw and collaborate at the same time and see each other's changes instantly.
 
-**Live demo: https://collab-whiteboard-vhsh.onrender.com** (free hosting, so the app sleeps when nobody has used it for a while and the first visit afterwards is slow). Add `?board=anything` to the address for your own board.
+**Live demo: https://collab-whiteboard-vhsh.onrender.com** (free hosting, so the app sleeps when nobody has used it for a while and the first visit afterwards is slow; boards are kept in memory there, so they reset when it restarts). Add `?board=anything` to the address for your own board.
 
 **Stack:** React + Konva.js · Socket.io · Node.js/Express · PostgreSQL · Redis · Docker · GitHub Actions (CI/CD) · Render · Jest + React Testing Library
 
@@ -74,9 +74,9 @@ docker run -p 8080:4000 ghcr.io/colby-okazaki/collab-whiteboard:latest
 
 ## Deployment
 
-The live demo runs on [Render](https://render.com), described by `render.yaml` (a Render Blueprint): one web service built from the `Dockerfile` (it serves the client and the websocket server together) and one PostgreSQL database, both on free plans. `DATABASE_URL` is wired from the database to the service by reference, so no password is stored in the repository. Redis is not used there, so the server runs as a single instance with live state in memory; boards are still saved to PostgreSQL and survive restarts. That was checked on the live site by restarting the service and reloading a board, and the server logs show the graceful shutdown running on the old instance. `render.yaml` also sets `autoDeployTrigger: checksPass`, which is meant to deploy a push once its GitHub checks pass, but a push that passed every check did not start a deploy, so for now the service is redeployed from the Render dashboard or through the deploy job described above.
+The live demo runs on [Render](https://render.com), described by `render.yaml` (a Render Blueprint): one web service on the free plan, built from the `Dockerfile` (it serves the client and the websocket server together). It has no database and no Redis, so the server runs as a single instance and keeps boards in memory: drawings are shared live but are lost when the service restarts or goes to sleep. It ran with a free PostgreSQL database at first, and a board survived a restart; that database expired after its 30 days, so the demo was switched to in-memory storage rather than paying for a replacement. Persistence is still in the code and the tests, and `docker compose up` runs it with PostgreSQL and Redis locally. `render.yaml` also sets `autoDeployTrigger: checksPass`, which is meant to deploy a push once its GitHub checks pass, but a push that passed every check did not start a deploy, so for now the service is redeployed from the Render dashboard or through the deploy job described above.
 
-Free-plan limits worth knowing: the web service sleeps when idle, and a free PostgreSQL database expires 30 days after it is created, so a demo that should last needs a paid database or a fresh one.
+Free-plan limits worth knowing: the web service sleeps when idle, and a free Render PostgreSQL database expires 30 days after it is created, so a demo that keeps boards needs a paid database or a fresh one every month.
 
 ## Project layout
 
@@ -249,7 +249,7 @@ Both store implementations run the same contract test suite, and an integration 
 - **No accounts, by design.** Anyone with a board's link can edit it, and can clear it.
 - **No limits per board.** Rate limiting slows a single connection down, but nothing caps how many boards, strokes or notes can be created.
 - **Touch is lightly tested.** It has only been tried with simulated touch events, and pinch-to-zoom is not handled.
-- **The live demo is a single instance on free plans.** Redis is supported and tested with several local instances, but it is not used on Render; the web service sleeps when idle; and the free database expires after 30 days.
+- **The live demo is a single instance on a free plan, with no saved boards.** Redis and PostgreSQL are supported and tested, but neither is used on Render: boards live in memory there and reset when the service restarts or sleeps.
 - **Canvas rendering is not covered by tests.** The tests replace the Konva canvas with plain elements, so what is drawn on screen has been checked by hand in a browser.
 
 **Out of scope:** layers, accounts and permissions, a native mobile app, and Figma-level features.
